@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HKEX & KRX | Sentiment agent</title>
+<style>
+body{background:#f4f6f8;color:#142f40;font:15px system-ui;margin:4vw auto;padding:0 4vw;max-width:1250px}
+header,section{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+button{font:600 15px system-ui;background:#096457;color:white;border:none;border-radius:7px;padding:14px 22px;cursor:pointer}button:disabled{opacity:.6}
+h1{margin:4px 0;font-size:32px}small,a{color:#096457;font-weight:650}p{color:#4d6472;line-height:1.6}
+article{background:white;padding:20px;border-radius:10px;margin:20px 0}progress{width:100%;accent-color:#087766;margin:12px 0}
+pre{height:135px;overflow:auto;background:#112e40;color:#a6efd6;padding:16px;font:14px/1.65 Consolas,monospace;border-radius:8px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:10px;border-bottom:1px solid #e2e9ed;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{font-size:12px;color:#546a79}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,550px),1fr));gap:16px}main article{overflow:auto;margin:0}h2{margin:0 0 10px;font-size:20px}
+</style>
+<header><div><small>HKEX &nbsp; / &nbsp; KRX &nbsp; · &nbsp; LOCAL SESSION</small><h1>Sentiment agent</h1></div><button id="go">Run again</button></header>
+<p>Each run fetches daily prices and recent public Telegram posts, then recalculates the rankings and next-session forecasts. Saved Apify and Exa inputs are from <span id="saved"></span> UTC. No paid calls.</p>
+<article><section><b id="phase">Connecting…</b><span id="metrics"></span></section><progress id="bar"></progress><pre id="events"></pre><section><span>Activity in UTC · Unavailable feeds use saved data.</span><a hidden id="report" href="/report" target="_blank">Open detailed report ↗</a></section></article>
+<main id="tables"></main><p>Prices are daily closes in HKD and KRW. Forecasts are experimental. The tables show the last completed run.</p>
+<script>
+const el=id=>document.getElementById(id),fmt=x=>x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
+async function tick(){
+try{
+const s=await (await fetch('/status')).json()
+el('go').disabled=s.busy
+el('saved').textContent=s.saved||'…'
+el('phase').textContent=s.phase
+el('bar').max=s.total
+el('bar').value=s.done
+el('metrics').textContent=s.quotes+' / 24 price feeds   ·   '+s.channels+' / 8 Telegram channels responded'
+el('events').textContent=s.log.join('\n')
+el('report').hidden=!s.rows.length
+if(s.rows.length)el('tables').innerHTML=['HKEX','KRX'].map(m=>'<article style="overflow:auto"><h2>'+m+'</h2><table><tr><th>Stock</th><th>Posts</th><th>Score</th><th>Close</th><th>Next close</th><th>Signal</th></tr>'+s.rows.filter(r=>r.exchange===m).map(r=>'<tr><td>'+r.name+'<br><small>'+r.as_of+'</small></td><td>'+r.mentions+'</td><td>'+r.social.toFixed(2)+'</td><td>'+fmt(r.close)+'</td><td>'+fmt(r.scenario)+'</td><td>'+r.position+'</td></tr>').join('')+'</table></article>').join('')
+}catch{el('phase').textContent='Disconnected'}
+}
+el('go').onclick=async()=>{el('go').disabled=true;await fetch('/refresh',{method:'POST'});tick()}
+tick();setInterval(tick,1000)
+</script>
